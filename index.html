@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gestión de Furgonetas</title>
+  <link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#f97316" />
+
+  <style>
+    /* Reset y estilo básico */
+    body {
+      font-family: system-ui, Arial, sans-serif;
+      margin: 1rem;
+      background: #fff7ed;
+      color: #333;
+    }
+    h1 {
+      color: #d97706;
+      margin-bottom: 1rem;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      display: block;
+    }
+    th, td {
+      border: 1px solid #fbbf24;
+      padding: 0.4rem 0.6rem;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+    th {
+      background: #f59e0b;
+      color: white;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    tbody tr:nth-child(even) {
+      background: #fef3c7;
+    }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.3rem;
+      font-size: 0.9rem;
+      border: 1px solid #fbbf24;
+      border-radius: 4px;
+      background: white;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    button {
+      background-color: #f97316;
+      color: white;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 1rem;
+      transition: background-color 0.2s;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:hover {
+      background-color: #ea580c;
+    }
+    button:active {
+      background-color: #c2410c;
+    }
+    .calendario-btn {
+      padding: 0.3rem 0.6rem;
+      font-size: 0.85rem;
+      border-radius: 5px;
+      background-color: #f97316;
+      color: white;
+    }
+    .calendario-btn.blocked {
+      background-color: #dc2626;
+    }
+    #addVehicleBtn {
+      margin: 1rem 0 1.5rem 0;
+      display: inline-block;
+    }
+    /* Modal calendario */
+    #calendarModal {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 10;
+      padding: 1rem;
+    }
+    #calendarModal.active {
+      display: flex;
+    }
+    #calendarContent {
+      background: white;
+      border-radius: 10px;
+      max-width: 320px;
+      width: 100%;
+      padding: 1rem;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+      user-select: none;
+    }
+    #calendarHeader {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.7rem;
+      font-weight: 600;
+      font-size: 1.1rem;
+      color: #d97706;
+    }
+    #calendarGrid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 0.25rem;
+    }
+    .calendar-day {
+      font-weight: 700;
+      text-align: center;
+      color: #d97706;
+      user-select: none;
+    }
+    .calendar-cell {
+      height: 36px;
+      border-radius: 6px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      font-size: 1rem;
+      user-select: none;
+      transition: background-color 0.2s;
+      border: 1px solid transparent;
+    }
+    .calendar-cell.outside {
+      background: #fef3c7;
+      cursor: default;
+      color: #fbbf24;
+      border: none;
+    }
+    .calendar-cell.available {
+      background: #4ade80; /* verde */
+      color: #065f46;
+      border: 1px solid #16a34a;
+    }
+    .calendar-cell.blocked {
+      background: #ef4444; /* rojo */
+      color: #7f1d1d;
+      border: 1px solid #b91c1c;
+    }
+    .calendar-cell:hover:not(.outside) {
+      background-color: #fbbf24;
+      color: white;
+    }
+    #calendarButtons {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.7rem;
+    }
+    #calendarButtons button {
+      flex: 1;
+      margin: 0 0.3rem;
+      font-weight: 600;
+      font-size: 1rem;
+    }
+    #closeCalendarBtn {
+      margin-top: 0.8rem;
+      width: 100%;
+    }
+
+    /* Responsive para móvil */
+    @media (max-width: 600px) {
+      table, tbody, thead, tr, th, td {
+        font-size: 0.85rem;
+      }
+      #calendarContent {
+        max-width: 100%;
+        padding: 0.5rem;
+      }
+      .calendar-cell {
+        height: 42px;
+        font-size: 1.1rem;
+      }
+      button {
+        font-size: 1.1rem;
+        padding: 0.6rem 1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Gestión de Furgonetas</h1>
+  <button id="addVehicleBtn">+ Añadir vehículo</button>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Matrícula</th>
+        <th>Modelo</th>
+        <th>Capacidad</th>
+        <th>Tamaño (Alto x Ancho m)</th>
+        <th>Precio sin IVA (€)</th>
+        <th>Precio con IVA (€)</th>
+        <th>Disponible</th>
+        <th>Características</th>
+        <th>Estado</th>
+        <th>Situación</th>
+        <th>Eliminar</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+
+  <!-- Modal calendario -->
+  <div id="calendarModal" role="dialog" aria-modal="true" aria-labelledby="calendarTitle">
+    <div id="calendarContent">
+      <div id="calendarHeader">
+        <button id="prevMonthBtn" aria-label="Mes anterior">&lt;</button>
+        <div id="calendarTitle"></div>
+        <button id="nextMonthBtn" aria-label="Mes siguiente">&gt;</button>
+      </div>
+      <div id="calendarGrid"></div>
+      <button id="closeCalendarBtn">Cerrar calendario</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // Variables globales
+      let vehicles = [];
+      let calendarVehicleIndex = null;
+      let calendarYear, calendarMonth;
+
+      const tableBody = document.getElementById('tableBody');
+      const addBtn = document.getElementById('addVehicleBtn');
+
+      // Modal y elementos calendario
+      const calendarModal = document.getElementById('calendarModal');
+      const calendarTitle = document.getElementById('calendarTitle');
+      const calendarGrid = document.getElementById('calendarGrid');
+      const prevMonthBtn = document.getElementById('prevMonthBtn');
+      const nextMonthBtn = document.getElementById('nextMonthBtn');
+      const closeCalendarBtn = document.getElementById('closeCalendarBtn');
+
+      // Función para cargar datos de localStorage
+      function loadData() {
+        const saved = localStorage.getItem('vehicles');
+        if (saved) {
+          vehicles = JSON.parse(saved);
+        }
+      }
+
+      // Guardar en localStorage
+      function saveData() {
+        localStorage.setItem('vehicles', JSON.stringify(vehicles));
+      }
+
+      // Ordenar vehículos por capacidad en el orden requerido
+      function orderVehicles() {
+        const order = [
+          '3m', '5m', '8m', '12m', 'camion con plataforma', 'camion', 'volquete'
+        ];
+        vehicles.sort((a, b) => {
+          const ia = order.indexOf(a.capacidad.toLowerCase());
+          const ib = order.indexOf(b.capacidad.toLowerCase());
+          return ia - ib;
+        });
+      }
+
+      // Crear fila de tabla para un vehículo
+      function createRow(vehicle, index) {
+        const tr = document.createElement('tr');
+
+        // Matrícula
+        const tdMatricula = document.createElement('td');
+        const inputMatricula = document.createElement('input');
+        inputMatricula.type = 'text';
+        inputMatricula.value = vehicle.matricula;
+        inputMatricula.autocomplete = 'off';
+        inputMatricula.addEventListener('input', () => {
+          vehicle.matricula = inputMatricula.value.trim();
+          saveData();
+        });
+        tdMatricula.appendChild(inputMatricula);
+
+        // Modelo
+        const tdModelo = document.createElement('td');
+        const inputModelo = document.createElement('input');
+        inputModelo.type = 'text';
+        inputModelo.value = vehicle.modelo;
+        inputModelo.autocomplete = 'off';
+        inputModelo.addEventListener('input', () => {
+          vehicle.modelo = inputModelo.value.trim();
+          saveData();
+        });
+        tdModelo.appendChild(inputModelo);
+
+        // Capacidad (select)
+        const tdCapacidad = document.createElement('td');
+        const selectCapacidad = document.createElement('select');
+        ['3m', '5m', '8m', '12m', 'camion con plataforma', 'camion', 'volquete'].forEach(c => {
+          const option = document.createElement('option');
+          option.value = c;
+          option.textContent = c.toUpperCase();
+          if (vehicle.capacidad.toLowerCase() === c) option.selected = true;
+          selectCapacidad.appendChild(option);
+        });
+        selectCapacidad.addEventListener('change', () => {
+          vehicle.capacidad = selectCapacidad.value;
+          orderVehicles();
+          renderTable();
+          saveData();
+        });
+        tdCapacidad.appendChild(selectCapacidad);
+
+        // Tamaño (alto x ancho)
+        const tdTamanio = document.createElement('td');
+        const inputAlto = document.createElement('input');
+        inputAlto.type = 'number';
+        inputAlto.min = 0;
+        inputAlto.step = 0.01;
+        inputAlto.value = vehicle.tamanio.alto;
+        inputAlto.style.width = '45%';
+        inputAlto.placeholder = 'Alto';
+        inputAlto.addEventListener('input', () => {
+          vehicle.tamanio.alto = parseFloat(inputAlto.value) || 0;
+          saveData();
+        });
+
+        const inputAncho = document.createElement('input');
+        inputAncho.type = 'number';
+        inputAncho.min = 0;
+        inputAncho.step = 0.01;
+        inputAncho.value = vehicle.tamanio.ancho;
+        inputAncho.style.width = '45%';
+        inputAncho.placeholder = 'Ancho';
+        inputAncho.addEventListener('input', () => {
+          vehicle.tamanio.ancho = parseFloat(inputAncho.value) || 0;
+          saveData();
+        });
+
+        tdTamanio.appendChild(inputAlto);
+        tdTamanio.appendChild(document.createTextNode(' x '));
+        tdTamanio.appendChild(inputAncho);
+
+        // Precio sin IVA
+        const tdPrecioSinIVA = document.createElement('td');
+        const inputPrecioSinIVA = document.createElement('input');
+        inputPrecioSinIVA.type = 'number';
+        inputPrecioSinIVA.min = 0;
+        inputPrecioSinIVA.step = 0.01;
+        inputPrecioSinIVA.value = vehicle.precioSinIVA;
+        inputPrecioSinIVA.addEventListener('input', () => {
+          vehicle.precioSinIVA = parseFloat(inputPrecioSinIVA.value) || 0;
+          vehicle.precioConIVA = +(vehicle.precioSinIVA * 1.21).toFixed(2);
+          saveData();
+          renderTable();
+        });
+        tdPrecioSinIVA.appendChild(inputPrecioSinIVA);
+
+        // Precio con IVA (solo lectura)
+        const tdPrecioConIVA = document.createElement('td');
+        tdPrecioConIVA.textContent = vehicle.precioConIVA.toFixed(2);
+
+        // Disponible (botón para calendario)
+        const tdDisponible = document.createElement('td');
+        const btnCalendario = document.createElement('button');
+        btnCalendario.textContent = 'Calendario';
+        btnCalendario.className = 'calendario-btn';
+        btnCalendario.addEventListener('click', () => {
+          openCalendar(index);
+        });
+        tdDisponible.appendChild(btnCalendario);
+
+        // Características
+        const tdCaracteristicas = document.createElement('td');
+        const inputCaracteristicas = document.createElement('input');
+        inputCaracteristicas.type = 'text';
+        inputCaracteristicas.value = vehicle.caracteristicas;
+        inputCaracteristicas.autocomplete = 'off';
+        inputCaracteristicas.addEventListener('input', () => {
+          vehicle.caracteristicas = inputCaracteristicas.value.trim();
+          saveData();
+        });
+        tdCaracteristicas.appendChild(inputCaracteristicas);
+
+        // Estado (select)
+        const tdEstado = document.createElement('td');
+        const selectEstado = document.createElement('select');
+        ['Limpio', 'Sucio'].forEach(e => {
+          const option = document.createElement('option');
+          option.value = e;
+          option.textContent = e;
+          if (vehicle.estado === e) option.selected = true;
+          selectEstado.appendChild(option);
+        });
+        selectEstado.addEventListener('change', () => {
+          vehicle.estado = selectEstado.value;
+          saveData();
+        });
+        tdEstado.appendChild(selectEstado);
+
+        // Situación (select)
+        const tdSituacion = document.createElement('td');
+        const selectSituacion = document.createElement('select');
+        ['Circulando', 'Entregado'].forEach(s => {
+          const option = document.createElement('option');
+          option.value = s;
+          option.textContent = s;
+          if (vehicle.situacion === s) option.selected = true;
+          selectSituacion.appendChild(option);
+        });
+        selectSituacion.addEventListener('change', () => {
+          vehicle.situacion = selectSituacion.value;
+          saveData();
+        });
+        tdSituacion.appendChild(selectSituacion);
+
+        // Botón eliminar
+        const tdEliminar = document.createElement('td');
+        const btnEliminar = document.createElement('button');
+        btnEliminar.textContent = 'X';
+        btnEliminar.style.backgroundColor = '#dc2626';
+        btnEliminar.style.padding = '0.2rem 0.5rem';
+        btnEliminar.style.fontWeight = '700';
+        btnEliminar.addEventListener('click', () => {
+          vehicles.splice(index, 1);
+          saveData();
+          renderTable();
+        });
+        tdEliminar.appendChild(btnEliminar);
+
+        // Append td a fila
+        [
+          tdMatricula,
+          tdModelo,
+          tdCapacidad,
+          tdTamanio,
+          tdPrecioSinIVA,
+          tdPrecioConIVA,
+          tdDisponible,
+          tdCaracteristicas,
+          tdEstado,
+          tdSituacion,
+          tdEliminar
+        ].forEach(td => tr.appendChild(td));
+
+        return tr;
+      }
+
+      // Renderizar tabla completa
+      function renderTable() {
+        orderVehicles();
+        tableBody.innerHTML = '';
+        vehicles.forEach((v, i) => {
+          tableBody.appendChild(createRow(v, i));
+        });
+      }
+
+      // Añadir vehículo vacío
+      function addVehicle() {
+        vehicles.push({
+          matricula: '',
+          modelo: '',
+          capacidad: '3m',
+          tamanio: { alto: 0, ancho: 0 },
+          precioSinIVA: 0,
+          precioConIVA: 0,
+          caracteristicas: '',
+          estado: 'Limpio',
+          situacion: 'Circulando',
+          disponibilidad: {} // fechas: "YYYY-MM-DD": true/false (true=disponible)
+        });
+        saveData();
+        renderTable();
+      }
+
+      // --- Calendario ---
+
+      // Abrir calendario para vehículo index
+      function openCalendar(index) {
+        calendarVehicleIndex = index;
+        const today = new Date();
+        calendarYear = today.getFullYear();
+        calendarMonth = today.getMonth();
+        renderCalendar();
+        calendarModal.classList.add('active');
+      }
+
+      // Cerrar calendario
+      function closeCalendar() {
+        calendarModal.classList.remove('active');
+        calendarVehicleIndex = null;
+      }
+
+      // Renderizar calendario mes/año actual
+      function renderCalendar() {
+        calendarTitle.textContent = new Date(calendarYear, calendarMonth).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+        calendarGrid.innerHTML = '';
+
+        const diasSemana = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+        diasSemana.forEach(dia => {
+          const div = document.createElement('div');
+          div.className = 'calendar-day';
+          div.textContent = dia;
+          calendarGrid.appendChild(div);
+        });
+
+        // Primer día del mes (0=domingo)
+        const firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
+        // Ajustar para que lunes sea el primer día (0), domingo=6
+        const firstDayIndex = (firstDay + 6) % 7;
+
+        // Días del mes
+        const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+
+        // Días del mes anterior para completar (si aplica)
+        const prevMonthDays = new Date(calendarYear, calendarMonth, 0).getDate();
+
+        // Añadir días vacíos del mes anterior
+        for (let i = firstDayIndex - 1; i >= 0; i--) {
+          const div = document.createElement('div');
+          div.className = 'calendar-cell outside';
+          div.textContent = prevMonthDays - i;
+          calendarGrid.appendChild(div);
+        }
+
+        // Obtener disponibilidad para el vehículo
+        const disp = vehicles[calendarVehicleIndex].disponibilidad || {};
+
+        // Añadir días del mes actual
+        for (let d = 1; d <= daysInMonth; d++) {
+          const div = document.createElement('div');
+          div.className = 'calendar-cell';
+          div.textContent = d;
+
+          const fechaStr = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          // Marcar disponible o bloqueado según datos
+          if (disp.hasOwnProperty(fechaStr)) {
+            if (disp[fechaStr]) {
+              div.classList.add('available');
+            } else {
+              div.classList.add('blocked');
+            }
+          } else {
+            // Por defecto sin marcar
+          }
+
+          // Toggle al tocar
+          div.addEventListener('click', () => {
+            if (div.classList.contains('outside')) return; // fuera de mes
+            if (disp[fechaStr] === undefined) {
+              disp[fechaStr] = true; // disponible
+              div.classList.add('available');
+              div.classList.remove('blocked');
+            } else if (disp[fechaStr] === true) {
+              disp[fechaStr] = false; // bloqueado
+              div.classList.add('blocked');
+              div.classList.remove('available');
+            } else {
+              delete disp[fechaStr]; // sin marca
+              div.classList.remove('available');
+              div.classList.remove('blocked');
+            }
+            vehicles[calendarVehicleIndex].disponibilidad = disp;
+            saveData();
+          });
+
+          calendarGrid.appendChild(div);
+        }
+
+        // Completar última fila con días del mes siguiente
+        const totalCells = firstDayIndex + daysInMonth;
+        const nextDays = (7 - (totalCells % 7)) % 7;
+        for (let i = 1; i <= nextDays; i++) {
+          const div = document.createElement('div');
+          div.className = 'calendar-cell outside';
+          div.textContent = i;
+          calendarGrid.appendChild(div);
+        }
+      }
+
+      // Botones mes siguiente/anterior
+      prevMonthBtn.addEventListener('click', () => {
+        calendarMonth--;
+        if (calendarMonth < 0) {
+          calendarMonth = 11;
+          calendarYear--;
+        }
+        renderCalendar();
+      });
+      nextMonthBtn.addEventListener('click', () => {
+        calendarMonth++;
+        if (calendarMonth > 11) {
+          calendarMonth = 0;
+          calendarYear++;
+        }
+        renderCalendar();
+      });
+
+      // Cerrar modal
+      closeCalendarBtn.addEventListener('click', closeCalendar);
+      calendarModal.addEventListener('click', e => {
+        if (e.target === calendarModal) closeCalendar();
+      });
+
+      // Añadir vehículo botón
+      addBtn.addEventListener('click', addVehicle);
+
+      // Cargar y renderizar tabla inicial
+      loadData();
+      renderTable();
+
+    })();
+  </script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('service-worker.js')
+        .then(reg => console.log('Service Worker registrado:', reg.scope))
+        .catch(err => console.warn('Error registrando Service Worker:', err));
+    });
+  }
+</script>
+
+
+</body>
+</html>
+
+
